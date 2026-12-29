@@ -15,7 +15,8 @@ import {
 } from "./links.js";
 import { outOfStock, stockUseUpdate, usesStock } from "./consumables.js";
 import { powerChipView, rechargeUpdates } from "./power-view.js";
-import { asDnd4eItem, isPhysicalItem, powerUsage, type Dnd4eActor, type Dnd4eItem } from "./types/dnd4e.js";
+import { concretePowerIds, missingSystemPowers, type OwnedPower } from "./system-powers.js";
+import { asDnd4eActor, asDnd4eItem, isPhysicalItem, powerUsage, type Dnd4eActor, type Dnd4eItem } from "./types/dnd4e.js";
 
 export interface LinkedPower {
   power: Dnd4eItem;
@@ -240,4 +241,81 @@ export async function linkDroppedPower(item: Dnd4eItem, uuid: string): Promise<v
     return;
   }
   await createLinkedPowers(actor, item, [dropped.toObject()]);
+}
+
+function ownedPower(power: Dnd4eItem): OwnedPower {
+  return {
+    name: power.name,
+    originItem: stringOrNull(power.flags.dnd4e?.originItem),
+    sourceId: stringOrNull(power.flags.dnd4e?.sourceId),
+  };
+}
+
+/** The name behind a uuid without loading it (a compendium index entry or a world document), or null. */
+function sourceName(uuid: string): string | null {
+  const entry = fromUuidSync(uuid, { strict: false }) as { name?: unknown } | null;
+  return typeof entry?.name === "string" ? entry.name : null;
+}
+
+/** Uuids of the item's system powers (`system.itemPowers`) that its actor should have and does not (system-powers.ts). */
+export function missingItemPowers(item: Dnd4eItem): string[] {
+  const actor = item.actor;
+  if (!actor || !isPhysicalItem(item)) return [];
+  return missingSystemPowers({
+    itemUuid: item.uuid,
+    equipped: item.system.equipped === true,
+    itemPowers: item.system.itemPowers,
+    concreteIds: item.flags.dnd4e?.concreteItemPowerIds,
+    actorPowers: actorPowers(actor).map(ownedPower),
+    sourceName,
+  });
+}
+
+/** Items being granted their powers on this client: a second call while the first runs does nothing. */
+const granting = new Set<string>();
+
+/**
+ * Copy the item's missing system powers onto its actor exactly as Item4e#_preUpdate does on equip: flags
+ * `dnd4e.originItem` (the item) and `dnd4e.sourceId` (the power's uuid), and the new ids in the item's
+ * `flags.dnd4e.concreteItemPowerIds`, so unequipping or deleting the item removes them through the system.
+ */
+export async function grantMissingPowers(item: Dnd4eItem, notify = false): Promise<number> {
+  const actor = item.actor;
+  if (!actor?.isOwner || granting.has(item.uuid)) return 0;
+  const uuids = missingItemPowers(item);
+  if (!uuids.length) return 0;
+  granting.add(item.uuid);
+  try {
+    const documents = await Promise.all(uuids.map(async (uuid) => ({ uuid, power: asDnd4eItem(await fromUuid(uuid)) })));
+    const data = documents.flatMap(({ uuid, power }) => {
+      if (power?.type !== "power") return [];
+      const copy = power.toObject();
+      delete copy._id;
+      foundry.utils.setProperty(copy, "flags.dnd4e.originItem", item.uuid);
+      foundry.utils.setProperty(copy, "flags.dnd4e.sourceId", uuid);
+      return [copy];
+    });
+    if (!data.length) return 0;
+    const created = await actor.createEmbeddedDocuments("Item", data);
+    const before = concretePowerIds(item.flags.dnd4e?.concreteItemPowerIds);
+    await item.update({ "flags.dnd4e.concreteItemPowerIds": [...before, ...created.map((power) => power.id)] });
+    if (notify) ui.notifications?.info(formatMessage("DIP.Grant.Done", { count: created.length, item: item.name }));
+    return created.length;
+  } finally {
+    granting.delete(item.uuid);
+  }
+}
+
+/** Hook createItem: an item created already equipped gets its system powers (only on the creating user's client). */
+export function onItemCreated(document: unknown, _options: unknown, userId: string): void {
+  const item = asDnd4eItem(document);
+  if (!item || userId !== game.user?.id) return;
+  void grantMissingPowers(item);
+}
+
+/** Hook createActor: an actor created with its items (an NPC from a compendium) gets their system powers. */
+export async function onActorCreated(document: unknown, _options: unknown, userId: string): Promise<void> {
+  const actor = asDnd4eActor(document);
+  if (!actor || userId !== game.user?.id) return;
+  for (const item of actor.items.contents.filter(isPhysicalItem)) await grantMissingPowers(item);
 }

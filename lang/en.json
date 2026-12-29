@@ -30,5 +30,8 @@
   "DIP.Badge.Choose": "{count} powers: click to choose",
   "DIP.NoneLeft": "none left",
   "DIP.OutOfStock": "{item}: none left.",
-  "DIP.Panel.EquipHint": "Equip the item: the system adds its powers to the character."
+  "DIP.Panel.EquipHint": "Equip the item: the system adds its powers to the character.",
+  "DIP.Grant.Missing": "The item is equipped, but the character has not received its powers.",
+  "DIP.Grant.Button": "Get the item's powers",
+  "DIP.Grant.Done": "\"{item}\": {count} power(s) added."
 }

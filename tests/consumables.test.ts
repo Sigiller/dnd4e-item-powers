@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { grantsSystemPowers, outOfStock, stockQuantity, stockUseUpdate, usesStock, type StockItem } from "../src/consumables.js";
+import { outOfStock, stockQuantity, stockUseUpdate, usesStock, type StockItem } from "../src/consumables.js";
 
 function item(type: string, system: StockItem["system"] = {}): StockItem {
   return { type, system };
@@ -42,15 +42,5 @@ describe("stock rules", () => {
     assert.equal(outOfStock(item("consumable", { quantity: 1 })), false);
     assert.equal(outOfStock(item("consumable", { consumableType: "ammo", quantity: 0 })), false);
     assert.equal(outOfStock(item("equipment", { quantity: 0 })), false);
-  });
-});
-
-describe("grantsSystemPowers", () => {
-  it("reads the Set of a document and the array of source data", () => {
-    assert.equal(grantsSystemPowers(new Set(["Compendium.x.y.Item.z"])), true);
-    assert.equal(grantsSystemPowers(new Set()), false);
-    assert.equal(grantsSystemPowers(["Compendium.x.y.Item.z"]), true);
-    assert.equal(grantsSystemPowers([]), false);
-    assert.equal(grantsSystemPowers(undefined), false);
   });
 });

@@ -50,13 +50,3 @@ export function stockUseUpdate(item: StockItem, preparedMax: number | null): Sto
   if (quantity > 1) return { "system.quantity": quantity - 1, "system.uses.value": max };
   return { "system.quantity": 0, "system.uses.value": 0 };
 }
-
-/**
- * Whether the system copies the item's powers onto the actor when it is equipped (`system.itemPowers`, a Set in a
- * document and an array in source data). Such an item needs no import from the compendium: an import would give the
- * actor a second copy as soon as the item is equipped.
- */
-export function grantsSystemPowers(itemPowers: unknown): boolean {
-  if (itemPowers instanceof Set) return itemPowers.size > 0;
-  return Array.isArray(itemPowers) && itemPowers.length > 0;
-}

@@ -15,6 +15,16 @@ from there, through the same call as a click in the Powers tab (`actor.usePower`
   Powers tab or a compendium, or find the item's powers in the DnD 4e Compendium item powers pack. The compendium
   button is hidden for an item whose `system.itemPowers` is filled: the system copies those powers itself when the
   item is equipped, and an import would give the character a second copy.
+- **Powers of an item created equipped** — dnd4e copies an item's `system.itemPowers` onto the actor only when
+  `system.equipped` changes, so an item created already equipped (compendium weapons and equipment, any weapon or
+  armour of an NPC) gets nothing. The module copies them the same way when such an item or an actor with such items is
+  created (flags `dnd4e.originItem` / `dnd4e.sourceId`, ids in `flags.dnd4e.concreteItemPowerIds`, so unequipping
+  removes them through the system), and the item sheet offers "Get the item's powers" for items already in the world.
+  Powers the actor already has by source or by name are skipped.
+- **Delete fix for granted powers** — works around a dnd4e 0.9.3 bug: deleting an item that has its granted powers, or
+  deleting one granted power by hand, deleted the powers twice and failed with `Item "<id>" does not exist!` (the item
+  stayed, with its `system.itemPowers` emptied). The module flags the powers in memory before the system's delete runs
+  and, for a power deleted by hand, removes its link from the item afterwards, as the system means to.
 - **Consumables** — using a consumable's power (from this module, the Powers tab or anywhere else) spends the
   consumable the way using the item itself does: a charge, then one item of the stack, down to quantity 0. Ammunition
   is left alone. A consumable with none left cannot be used from the badge or the chips, and its image turns grey.
