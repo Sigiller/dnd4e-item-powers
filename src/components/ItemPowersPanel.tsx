@@ -1,4 +1,5 @@
 import { useState, type DragEvent } from "react";
+import { grantsSystemPowers } from "../consumables.js";
 import { localize } from "../i18n.js";
 import { importCompendiumPowers, itemPowers, linkDroppedPower, linkPower, unlinkedPowers, unlinkPower } from "../item-powers.js";
 import { powerChipView } from "../power-view.js";
@@ -43,6 +44,8 @@ export function ItemPowersPanel({ item }: ItemPowersPanelProps) {
   const powers = itemPowers(item);
   const editable = actor.isOwner;
   const candidates = editable ? unlinkedPowers(actor) : [];
+  // The system copies these powers itself when the item is equipped; an import would make a second copy.
+  const systemGranted = grantsSystemPowers(item.system.itemPowers);
 
   const run = async (task: () => Promise<unknown>): Promise<void> => {
     setBusy(true);
@@ -86,7 +89,7 @@ export function ItemPowersPanel({ item }: ItemPowersPanelProps) {
           const view = powerChipView(powerUsage(power), power.preparedMaxUses);
           return (
             <PowerRow key={power.id}>
-              <PowerChip actor={actor} power={power} itemName={item.name} />
+              <PowerChip actor={actor} power={power} item={item} />
               <PowerName>
                 <a onClick={() => power.sheet?.render({ force: true })} data-tooltip={localize("DIP.Panel.OpenPower")}>
                   {power.name}
@@ -111,7 +114,7 @@ export function ItemPowersPanel({ item }: ItemPowersPanelProps) {
           );
         })
       ) : (
-        <Empty>{localize("DIP.Panel.Empty")}</Empty>
+        <Empty>{localize(systemGranted ? "DIP.Panel.EquipHint" : "DIP.Panel.Empty")}</Empty>
       )}
       {editable ? (
         <Controls>
@@ -126,9 +129,11 @@ export function ItemPowersPanel({ item }: ItemPowersPanelProps) {
           <TextButton type="button" disabled={busy || !selected} onClick={onLink}>
             <i className="fa-solid fa-link" /> {localize("DIP.Panel.Link")}
           </TextButton>
-          <TextButton type="button" disabled={busy} onClick={() => void run(() => importCompendiumPowers(item))}>
-            <i className="fa-solid fa-atlas" /> {localize("DIP.Panel.FindInCompendium")}
-          </TextButton>
+          {systemGranted ? null : (
+            <TextButton type="button" disabled={busy} onClick={() => void run(() => importCompendiumPowers(item))}>
+              <i className="fa-solid fa-atlas" /> {localize("DIP.Panel.FindInCompendium")}
+            </TextButton>
+          )}
         </Controls>
       ) : null}
       {editable ? <Empty>{localize("DIP.Panel.DropHint")}</Empty> : null}

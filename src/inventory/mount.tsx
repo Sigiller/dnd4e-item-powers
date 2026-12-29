@@ -43,7 +43,7 @@ function bindImageClick(image: HTMLElement, actor: Dnd4eActor, item: Dnd4eItem, 
       event.preventDefault();
       event.stopImmediatePropagation();
       if (only) void applyPower(actor, only, event);
-      else void openPowerPicker(image, actor, current, event);
+      else void openPowerPicker(image, actor, item, current, event);
     },
     { capture: true }
   );

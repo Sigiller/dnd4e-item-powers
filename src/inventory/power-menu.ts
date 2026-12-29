@@ -1,7 +1,7 @@
 import { chipLabel } from "../components/PowerChip.js";
 import { CSS_PREFIX } from "../constants.js";
 import { formatMessage, localize } from "../i18n.js";
-import { applyPower, itemPowers, needsRecharge, rechargePower } from "../item-powers.js";
+import { applyPower, itemPowers, linkedPowerSpent, needsRecharge, rechargePower } from "../item-powers.js";
 import { powerChipView, powerShortName } from "../power-view.js";
 import { asDnd4eItem, isPhysicalItem, powerUsage, type Dnd4eActor, type Dnd4eItem } from "../types/dnd4e.js";
 
@@ -45,11 +45,17 @@ function pickerLabel(power: Dnd4eItem): string {
  * It is the core ContextMenu, shown by hand at the image, so it looks like the sheet's right-click menu. Its event name
  * never fires, so it does not take over any real click.
  */
-export async function openPowerPicker(image: HTMLElement, actor: Dnd4eActor, powers: Dnd4eItem[], event: MouseEvent): Promise<void> {
+export async function openPowerPicker(
+  image: HTMLElement,
+  actor: Dnd4eActor,
+  item: Dnd4eItem,
+  powers: Dnd4eItem[],
+  event: MouseEvent
+): Promise<void> {
   const entries: ContextEntry[] = powers.map((power) => ({
     label: pickerLabel(power),
     icon: '<i class="fa-solid fa-bolt"></i>',
-    classes: powerChipView(powerUsage(power), power.preparedMaxUses).spent ? SPENT_ENTRY_CLASS : undefined,
+    classes: linkedPowerSpent(item, power) ? SPENT_ENTRY_CLASS : undefined,
     onClick: (clickEvent) => applyPower(actor, power, clickEvent),
   }));
   const MenuClass = CONFIG.ux.ContextMenu as unknown as ContextMenuClass;

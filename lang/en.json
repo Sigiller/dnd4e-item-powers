@@ -27,5 +27,8 @@
   "DIP.Badge.AltHint": "Alt+click: send the item to chat",
   "DIP.Recharge.Done": "{power}: recharged.",
   "DIP.Recharge.One": "Recharge: {power}",
-  "DIP.Badge.Choose": "{count} powers: click to choose"
+  "DIP.Badge.Choose": "{count} powers: click to choose",
+  "DIP.NoneLeft": "none left",
+  "DIP.OutOfStock": "{item}: none left.",
+  "DIP.Panel.EquipHint": "Equip the item: the system adds its powers to the character."
 }

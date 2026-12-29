@@ -2,7 +2,7 @@
   "id": "dnd4e-item-powers",
   "title": "D&D 4e Item Powers",
   "description": "Shows a magic item's powers on the item itself — in the inventory row, the item sheet and the item's chat card — and uses them from there, the same way as from the Powers tab.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "authors": [
     {
       "name": "Sigiller",

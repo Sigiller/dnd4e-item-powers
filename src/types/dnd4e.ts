@@ -16,6 +16,10 @@ export interface Dnd4eItem {
   flags: Record<string, Record<string, unknown> | undefined>;
   system: {
     equipped?: boolean;
+    quantity?: number | null;
+    consumableType?: string;
+    /** UUIDs of the powers the system copies onto the actor on equip (a Set in a document). */
+    itemPowers?: Set<string> | string[];
     powerType?: string;
     useType?: string;
     actionType?: string;

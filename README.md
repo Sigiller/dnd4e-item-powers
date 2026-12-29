@@ -12,7 +12,14 @@ from there, through the same call as a click in the Powers tab (`actor.usePower`
   powers with `uses.per` = encounter, its extended rest encounter and daily ones.
 - **Item chat card** — the card dnd4e posts when an item is sent to chat gets a "Use" chip for each power (owners only).
 - **Item sheet** — an "Item Powers" block: use, open, unlink; link a power of the character, drop a power from the
-  Powers tab or a compendium, or find the item's powers in the DnD 4e Compendium item powers pack.
+  Powers tab or a compendium, or find the item's powers in the DnD 4e Compendium item powers pack. The compendium
+  button is hidden for an item whose `system.itemPowers` is filled: the system copies those powers itself when the
+  item is equipped, and an import would give the character a second copy.
+- **Consumables** — using a consumable's power (from this module, the Powers tab or anywhere else) spends the
+  consumable the way using the item itself does: a charge, then one item of the stack, down to quantity 0. Ammunition
+  is left alone. A consumable with none left cannot be used from the badge or the chips, and its image turns grey.
+  Sending a consumable to chat already spends one item (the system does it), so the first power used from that card
+  spends nothing more.
 
 Powers stay ordinary power items on the actor; nothing is restructured. A power belongs to an item by, in order:
 a link made on the item sheet (flag `dnd4e-item-powers.item`), the system's own link (`flags.dnd4e.originItem`), or its

@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { localize } from "../i18n.js";
-import { applyPower } from "../item-powers.js";
+import { outOfStock } from "../consumables.js";
+import { applyPower, cardPaysForUse, linkedPowerSpent, type ItemCardMessage } from "../item-powers.js";
 import { distinctPowerName, powerChipView, pipStates } from "../power-view.js";
 import { powerUsage, type Dnd4eActor, type Dnd4eItem } from "../types/dnd4e.js";
 import { Chip, ChipLabel, ChipName, ChipPrefix, Pip, Pips, UsesCount } from "./PowerChip.styles.js";
@@ -8,8 +9,10 @@ import { Chip, ChipLabel, ChipName, ChipPrefix, Pip, Pips, UsesCount } from "./P
 export interface PowerChipProps {
   actor: Dnd4eActor;
   power: Dnd4eItem;
-  /** Name of the item the chip sits on; the power's name is shown only when it adds something. */
-  itemName: string;
+  /** The item the power belongs to; the power's name is shown only when it adds something to the item's name. */
+  item: Dnd4eItem;
+  /** The item card the chip sits on, if any (a consumable's card pays for one use). */
+  card?: ItemCardMessage;
   /** Start the chip with "Use" (chat cards, where a chip is less obviously a button). */
   usePrefix?: boolean;
 }
@@ -27,16 +30,19 @@ export function chipLabel(power: Dnd4eItem): string {
 }
 
 /** One power of an item: click uses it like the Powers tab (Shift fast-forwards), right-click opens its sheet. */
-export function PowerChip({ actor, power, itemName, usePrefix = false }: PowerChipProps) {
+export function PowerChip({ actor, power, item, card, usePrefix = false }: PowerChipProps) {
   const view = powerChipView(powerUsage(power), power.preparedMaxUses);
+  const paid = Boolean(card && cardPaysForUse(item, card));
+  const spent = linkedPowerSpent(item, power, paid);
+  const state = view.spent ? localize("DIP.Spent") : spent && outOfStock(item) ? localize("DIP.NoneLeft") : "";
   const pips = pipStates(view.uses);
-  const name = distinctPowerName(power.name, itemName);
-  const tooltip = [power.name, power.system.rangeText, view.spent ? localize("DIP.Spent") : ""].filter(Boolean).join(" — ");
+  const name = distinctPowerName(power.name, item.name);
+  const tooltip = [power.name, power.system.rangeText, state].filter(Boolean).join(" — ");
 
   const onClick = (event: MouseEvent<HTMLButtonElement>): void => {
     event.preventDefault();
     event.stopPropagation();
-    void applyPower(actor, power, event.nativeEvent);
+    void applyPower(actor, power, event.nativeEvent, card);
   };
   const onContextMenu = (event: MouseEvent<HTMLButtonElement>): void => {
     event.preventDefault();
@@ -48,7 +54,7 @@ export function PowerChip({ actor, power, itemName, usePrefix = false }: PowerCh
     <Chip
       type="button"
       $colour={view.colour}
-      $spent={view.spent}
+      $spent={spent}
       onClick={onClick}
       onContextMenu={onContextMenu}
       disabled={!actor.isOwner}

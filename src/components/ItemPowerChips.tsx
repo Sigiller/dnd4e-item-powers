@@ -1,4 +1,4 @@
-import { itemPowers } from "../item-powers.js";
+import { itemPowers, type ItemCardMessage } from "../item-powers.js";
 import type { Dnd4eItem } from "../types/dnd4e.js";
 import { PowerChip } from "./PowerChip.js";
 import { ChipRow } from "./PowerChip.styles.js";
@@ -8,10 +8,12 @@ export interface ItemPowerChipsProps {
   item: Dnd4eItem;
   /** Start each chip with "Use" (chat cards). */
   usePrefix?: boolean;
+  /** The item card the chips sit on. */
+  card?: ItemCardMessage;
 }
 
 /** The item's powers as chips; renders nothing when the item has none. */
-export function ItemPowerChips({ item, usePrefix = false }: ItemPowerChipsProps) {
+export function ItemPowerChips({ item, usePrefix = false, card }: ItemPowerChipsProps) {
   const actor = item.actor;
   // The revision re-reads the links and uses whenever one of the actor's items changes.
   useActorRevision(actor ?? NO_ACTOR);
@@ -21,7 +23,7 @@ export function ItemPowerChips({ item, usePrefix = false }: ItemPowerChipsProps)
   return (
     <ChipRow>
       {powers.map(({ power }) => (
-        <PowerChip key={power.id} actor={actor} power={power} itemName={item.name} usePrefix={usePrefix} />
+        <PowerChip key={power.id} actor={actor} power={power} item={item} card={card} usePrefix={usePrefix} />
       ))}
     </ChipRow>
   );

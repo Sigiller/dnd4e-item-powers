@@ -13,7 +13,8 @@ import {
   type PhysicalItemRecord,
   type PowerRecord,
 } from "./links.js";
-import { rechargeUpdates } from "./power-view.js";
+import { outOfStock, stockUseUpdate, usesStock } from "./consumables.js";
+import { powerChipView, rechargeUpdates } from "./power-view.js";
 import { asDnd4eItem, isPhysicalItem, powerUsage, type Dnd4eActor, type Dnd4eItem } from "./types/dnd4e.js";
 
 export interface LinkedPower {
@@ -79,11 +80,88 @@ export function unlinkedPowers(actor: Dnd4eActor): Dnd4eItem[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Use a power exactly as a click in the Powers tab does (ActorSheet4e#_onItemRoll for a power). */
-export async function applyPower(actor: Dnd4eActor, power: Dnd4eItem, event: MouseEvent | KeyboardEvent): Promise<void> {
+/** The physical item a power belongs to, or null for a power of no item. */
+export function powerOwnerItem(power: Dnd4eItem): Dnd4eItem | null {
+  const actor = power.actor;
+  if (!actor) return null;
+  for (const [itemId, linked] of actorItemPowers(actor)) {
+    if (linked.some((link) => link.power.id === power.id)) return actor.items.get(itemId) ?? null;
+  }
+  return null;
+}
+
+/** The chat card dnd4e posts when an item is sent to chat, as far as this module reads and writes it. */
+export interface ItemCardMessage {
+  id: string;
+  isOwner: boolean;
+  flags: Record<string, Record<string, unknown> | undefined>;
+  update: (data: Record<string, unknown>) => Promise<unknown>;
+}
+
+/** Set on an item card once a power is used from it: the use the card paid for is gone. */
+const CARD_USED_FLAG = "cardUsed";
+
+/**
+ * Whether one use from this item card is already paid for. Posting a consumable's card takes one item from the
+ * stack (Item4e#_rollConsumable), so the first power used from the card must not take another.
+ */
+export function cardPaysForUse(item: Dnd4eItem, card: ItemCardMessage): boolean {
+  return usesStock(item) && card.isOwner && card.flags[MODULE_ID]?.[CARD_USED_FLAG] !== true;
+}
+
+/**
+ * Whether the power cannot be used from this module's buttons: no uses left, or its consumable is used up. A card that
+ * paid for a use (`paid`) makes an empty stack usable once more.
+ */
+export function linkedPowerSpent(item: Dnd4eItem, power: Dnd4eItem, paid = false): boolean {
+  return powerChipView(powerUsage(power), power.preparedMaxUses).spent || (!paid && outOfStock(item));
+}
+
+/** The item card whose paid use the power being used takes; read by onPowerUsed while usePower runs. */
+let pendingCard: { powerId: string; card: ItemCardMessage } | null = null;
+
+/**
+ * Use a power exactly as a click in the Powers tab does (ActorSheet4e#_onItemRoll for a power). A power of a used-up
+ * consumable is refused. `card` is the item card the click came from, if any.
+ */
+export async function applyPower(actor: Dnd4eActor, power: Dnd4eItem, event: MouseEvent | KeyboardEvent, card?: ItemCardMessage): Promise<void> {
   if (!actor.isOwner) return;
+  const item = powerOwnerItem(power);
+  const paid = Boolean(card && item && cardPaysForUse(item, card));
+  if (item && outOfStock(item) && !paid) {
+    ui.notifications?.warn(formatMessage("DIP.OutOfStock", { item: item.name }));
+    return;
+  }
   const fastForward = dnd4e.utils.isRollFastForwarded(event);
-  await actor.usePower(power, { configureDialog: !fastForward, fastForward, variance: {} });
+  pendingCard = paid && card ? { powerId: power.id, card } : null;
+  try {
+    await actor.usePower(power, { configureDialog: !fastForward, fastForward, variance: {} });
+  } finally {
+    pendingCard = null;
+  }
+}
+
+/**
+ * Hook dnd4e.usePower: the system posted a power's card (from this module, the Powers tab or anywhere else). A power
+ * of a consumable spends the consumable as using the item itself would (a charge, then an item of the stack), unless the item card it was used from already paid for it. The hook
+ * runs only on the client of the user who used the power.
+ */
+export function onPowerUsed(document: unknown): void {
+  const power = asDnd4eItem(document);
+  if (power?.type !== "power" || !power.actor?.isOwner) return;
+  if (pendingCard?.powerId === power.id) {
+    const { card } = pendingCard;
+    pendingCard = null;
+    void card.update({ [`flags.${MODULE_ID}.${CARD_USED_FLAG}`]: true });
+    return;
+  }
+  const item = powerOwnerItem(power);
+  if (!item || !usesStock(item)) return;
+  if (outOfStock(item)) {
+    ui.notifications?.warn(formatMessage("DIP.OutOfStock", { item: item.name }));
+    return;
+  }
+  void item.update({ ...stockUseUpdate(item, item.preparedMaxUses) });
 }
 
 function powerRechargeUpdates(power: Dnd4eItem) {

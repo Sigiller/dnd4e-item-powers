@@ -1,5 +1,6 @@
 import { mountChatChips } from "./chat/mount.js";
 import { MODULE_ID } from "./constants.js";
+import { onPowerUsed, type ItemCardMessage } from "./item-powers.js";
 import { addRechargeOptions, type ContextEntry } from "./inventory/power-menu.js";
 import { mountInventoryChips } from "./inventory/mount.js";
 import { mountItemPanel } from "./item-sheet/mount.js";
@@ -10,16 +11,13 @@ interface SheetApp {
   document?: unknown;
 }
 
-interface ItemMessage {
-  flags: Record<string, Record<string, unknown> | undefined>;
-}
-
 /** Hooks named after system classes are unknown to fvtt-types; register them through one typed cast point. */
 const on = Hooks.on.bind(Hooks) as unknown as {
   (hook: "renderActorSheet4e" | "renderItemSheet4e", fn: (app: SheetApp, element: HTMLElement) => void): number;
   (hook: "closeApplicationV2", fn: (app: object) => void): number;
-  (hook: "renderChatMessageHTML", fn: (message: ItemMessage, html: HTMLElement) => void): number;
+  (hook: "renderChatMessageHTML", fn: (message: ItemCardMessage, html: HTMLElement) => void): number;
   (hook: "DND4E.getItemContextOptions", fn: (item: unknown, options: ContextEntry[]) => void): number;
+  (hook: "dnd4e.usePower", fn: (power: unknown) => void): number;
 };
 
 Hooks.once("init", () => {
@@ -34,6 +32,7 @@ Hooks.once("init", () => {
   on("closeApplicationV2", unmountPortals);
   on("renderChatMessageHTML", mountChatChips);
   on("DND4E.getItemContextOptions", addRechargeOptions);
+  on("dnd4e.usePower", onPowerUsed);
 });
 
 Hooks.once("ready", () => {
